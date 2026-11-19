@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#14111f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Çark">
+<title>Çark Atölyesi</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+<header class="topbar"><div class="brand">
+<div class="brandmark" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="var(--rim2)"/><g transform="translate(20 20)"><path d="M0 0L0-15A15 15 0 0 1 10.6-10.6Z" fill="#ff7a8a"/><path d="M0 0L10.6-10.6A15 15 0 0 1 15 0Z" fill="#ffc46b"/><path d="M0 0L15 0A15 15 0 0 1 10.6 10.6Z" fill="#ffe680"/><path d="M0 0L10.6 10.6A15 15 0 0 1 0 15Z" fill="#7ee0a6"/><path d="M0 0L0 15A15 15 0 0 1-10.6 10.6Z" fill="#6cc8ff"/><path d="M0 0L-10.6 10.6A15 15 0 0 1-15 0Z" fill="#8f9bff"/><path d="M0 0L-15 0A15 15 0 0 1-10.6-10.6Z" fill="#c58bff"/><path d="M0 0L-10.6-10.6A15 15 0 0 1 0-15Z" fill="#ff8fd8"/><circle r="4" fill="#fff6e0"/></g></svg></div>
+<div>
+<h1>Çark Atölyesi</h1>
+<p>Bir çark, bin olasılık.</p>
+</div>
+</div>
+<div class="top-actions">
+<span id="saveStatus" class="status" role="status">Başlatılıyor…</span><button class="btn" id="presentationBtn" title="Sunum modu">▣ <span class="lbl">Sunum</span></button><button class="btn ghost" id="backupBtn" title="Yedekle">↗ <span class="lbl">Yedekle</span></button><button class="btn ghost" id="importBtn" title="İçe aktar">↙ <span class="lbl">İçe aktar</span></button><button class="btn" id="fullscreenBtn" title="Tam ekran">⛶</button>
+</div></header>
+<div class="presentation-controls">
+<span>Sunum modu</span><button id="exitPresentationBtn" class="btn">✕ Sunumdan çık</button>
+</div>
+<div class="layout">
+<aside class="sidebar"><div class="eyebrow">ÇARKLARIN</div>
+<button class="btn primary new" id="newBtn">＋ Yeni çark</button><div id="wheelList" class="wheel-list"></div>
+<div class="toolbar">
+<button class="btn ghost helper-btn" id="duplicateBtn">Çoğalt</button><button class="btn ghost danger helper-btn" id="deleteWheelBtn">Sil</button>
+</div>
+<div class="sidebar-footer">
+<b>Şansı biraz renklendir.</b><p>İsimleri ve görselleri ekle.<br>Listeni kaydet, istediğin an geri getir.</p>
+<div class="separator"></div>
+<small>Çarkların, listelerin ve sonuçların otomatik kaydedilir.</small>
+</div></aside>
+<main class="main"><div class="wheel-heading">
+<div>
+<h2 id="wheelTitle">Benim çarkım</h2>
+<p id="wheelSubtitle">Seçeneklerini ekle, kararı çarka bırak.</p>
+</div>
+<span class="badge" id="chanceBadge">Eşit şans</span>
+</div>
+<section class="stage" id="stage" aria-label="Çark alanı"><div class="stage-rays" aria-hidden="true"></div><div class="stage-bg" id="stageBg"></div>
+<div class="stage-shade" id="stageShade"></div>
+<div class="stage-tag" id="stageTag">Dairesel çark</div>
+<div class="canvas-holder">
+<div class="pointer" aria-hidden="true"><svg viewBox="0 0 40 52"><defs><linearGradient id="pg" x1="0" x2="1"><stop offset="0" stop-color="var(--ptr1)"/><stop offset=".5" stop-color="var(--ptr2)"/><stop offset="1" stop-color="var(--ptr1)"/></linearGradient></defs><path d="M20 50 L4 14 A16 16 0 1 1 36 14 Z" fill="url(#pg)" stroke="#0006" stroke-width="1.5"/><circle cx="20" cy="15" r="6" fill="#fff" opacity=".85"/><circle cx="20" cy="15" r="3" fill="var(--ptr1)"/></svg></div>
+<canvas id="wheelCanvas" class="wheel-canvas" aria-label="Seçenek çarkı"></canvas>
+</div>
+<canvas id="confettiCanvas" class="confetti-canvas"></canvas></section><div class="spin-panel">
+<button id="spinBtn" class="spin-btn">↻  ÇARKI DÖNDÜR</button>
+<button id="resetPill" class="reset-pill hidden" title="Kayıtlı listeyi geri getir"></button>
+<p class="spin-tip"><kbd>Boşluk</kbd> ile döndür, ortaya dokun ya da fareyle tutup çevir.</p>
+</div>
+<div class="main-bottom">
+<div class="stat">
+<small>ÇARKTAKİ SEÇENEK</small><b id="entryCount">0</b>
+</div>
+<div class="stat">
+<small>ÇEVİRME</small><b id="spinCount">0</b>
+</div>
+<div class="stat">
+<small>SON SEÇİLEN</small><b id="lastResult" class="ellipsis">—</b>
+</div>
+</div></main>
+<aside class="settings"><nav class="tabs" aria-label="Çark ayarları"><button class="tab active" data-tab="entries" aria-selected="true">Seçenekler</button><button class="tab" data-tab="lists" aria-selected="false">Listeler</button><button class="tab" data-tab="design" aria-selected="false">Tasarım</button><button class="tab" data-tab="game" aria-selected="false">Oyun</button><button class="tab" data-tab="history" aria-selected="false">Sonuçlar</button></nav>
+<section class="pane active" id="pane-entries"><div class="field">
+<label for="nameInput">Çark adı</label><input id="nameInput" maxlength="60" placeholder="Çarkına bir isim ver">
+</div>
+<div id="listBanner" class="list-banner hidden"><div><small>BAĞLI LİSTE</small><b id="listBannerName"></b><span id="listBannerInfo"></span></div><button id="bannerResetBtn" class="btn primary">↺ Geri getir</button></div>
+<div class="section">
+<div class="title-row">
+<h3>Çarktaki seçenekler</h3>
+<small id="entryLabel">0 seçenek</small>
+</div>
+<label class="check-row weight-switch"><input id="weightedInput" type="checkbox"> Farklı olasılık ağırlıkları kullan</label><p class="hint" id="weightHint">Her dilimin şansı eşittir.</p>
+<div class="entry-list" id="entryList"></div>
+<div class="add-row">
+<input id="entryInput" maxlength="100" placeholder="Bir isim veya seçenek yaz…" aria-label="Yeni seçenek adı"><button id="addEntryBtn" class="btn primary">＋ Ekle</button>
+</div>
+<div class="row" style="margin-top:10px;flex-wrap:wrap">
+<button id="quickSaveListBtn" class="btn">💾 Listeyi kaydet</button><button id="shuffleBtn" class="btn ghost">⇄ Karıştır</button><button id="clearEntriesBtn" class="btn ghost danger">Temizle</button>
+</div>
+<button id="undoBtn" class="btn ghost helper-btn hidden" style="margin-top:10px">↶ Son silmeyi geri al</button>
+<p class="hint">Görsel eklemek için küçük resim düğmesine bas. Her seçeneğe isim ve görseli birlikte ekleyebilirsin.</p>
+</div>
+<div class="section">
+<h3>Toplu isim ekle</h3>
+<textarea id="bulkInput" rows="3" placeholder="Her satıra bir isim yaz.
+Elif
+Mehmet
+Zeynep" aria-label="Toplu isimler"></textarea><button id="bulkBtn" class="btn" style="width:100%;margin-top:9px">İsimleri çarka ekle</button><p class="hint">En fazla 200 seçenek. Aynı ismi birden fazla eklemek o ismin toplam şansını artırır.</p>
+</div>
+<div class="note">Her sonuçta karar senin:<br><b>Çarktan sil</b> seçeneği o turdan çıkarır.<br><b>↺ Geri getir</b> ile kaydettiğin liste tek dokunuşla geri gelir.</div></section>
+<section class="pane" id="pane-lists">
+<div class="section">
+<div class="title-row"><h3>📚 Liste kütüphanen</h3><small id="listCount">0 liste</small></div>
+<p class="hint" style="margin:0 0 12px">Bir listeyi kaydet; çıkanları silsen bile kaydettiğin hâli hep burada durur. İstediğin çarka yükle ya da üstüne ekle.</p>
+<button id="saveListBtn" class="btn primary" style="width:100%">💾 Çarktaki seçenekleri liste olarak kaydet</button>
+<div id="savedLists" class="saved-lists"></div>
+</div>
+<div class="note"><b>Yükle</b>: çarktaki seçenekleri bu listeyle değiştirir ve çarkı listeye bağlar.<br><b>＋ Ekle</b>: listedekileri mevcut seçeneklerin sonuna ekler.<br>Bağlı listede eksilen olursa çarkın altında <b>↺ Geri getir</b> düğmesi çıkar.</div>
+</section>
+<section class="pane" id="pane-design">
+<div class="section">
+<h3>Uygulama teması</h3>
+<div class="theme-grid" id="themeGrid"></div>
+</div>
+<div class="section">
+<h3>Çarkın şekli</h3>
+<div class="choice-grid">
+<button class="choice" data-shape="circle"><span>◯</span>Daire</button><button class="choice" data-shape="polygon"><span>⬡</span>Çokgen</button><button class="choice" data-shape="badge"><span>✺</span>Rozet</button><button class="choice" data-shape="star"><span>☆</span>Yıldız</button><button class="choice" data-shape="flower"><span>❀</span>Çiçek</button><button class="choice" data-shape="ring"><span>◎</span>Halka</button>
+</div>
+<p class="hint" id="shapeHint">Çokgen görünümünde her isim bir kenar oluşturur.</p>
+<label class="check-row"><input id="bulbsInput" type="checkbox"> Kenarda ışıklar (yalnızca daire ve halka)</label>
+</div>
+<div class="section">
+<h3>Renk paleti</h3>
+<div class="palette" id="palette"></div>
+<p class="hint">Dilim renklerini Seçenekler bölümünden tek tek de değiştirebilirsin.</p>
+</div>
+<div class="section">
+<div class="field">
+<label for="animationSelect">Dönüş animasyonu</label><select id="animationSelect"><option value="classic">1 · Klasik — yavaşlayarak durur</option>
+<option value="turbo">2 · Turbo — hızlı ve kısa</option>
+<option value="swing">3 · Salınım — geri çekilip döner</option></select>
+</div>
+<div class="field">
+<label for="durationSelect">Animasyon süresi</label><select id="durationSelect"><option value="3">Kısa · 3 saniye</option>
+<option value="5">Normal · 5 saniye</option>
+<option value="8">Heyecanlı · 8 saniye</option></select>
+</div>
+<div class="field">
+<label for="soundSelect">Ses karakteri</label><div class="row">
+<select id="soundSelect"><option value="wood">1 · Ahşap tıkırtı</option>
+<option value="arcade">2 · Arcade</option>
+<option value="bell">3 · Kristal çan</option>
+<option value="drum">4 · Davul</option>
+<option value="space">5 · Uzay</option></select><button id="previewSoundBtn" class="btn icon" title="Seçili sesi dinle" aria-label="Seçili sesi dinle">▷</button>
+</div>
+</div>
+<div class="field">
+<label for="volumeInput">Ses düzeyi <span id="volumeLabel" class="accent"></span></label><input type="range" id="volumeInput" min="0" max="100">
+</div>
+<label class="check-row"><input id="confettiInput" type="checkbox"> Sonuçta konfeti göster</label>
+</div>
+<div class="section">
+<div class="field">
+<label for="imageScaleInput">Tüm görsellerin boyutu <span id="imageScaleLabel" class="accent"></span></label><input id="imageScaleInput" type="range" min="40" max="220" step="5">
+</div>
+<p class="hint">Her görselin boyutunu ve çerçevesini kendi resim düğmesinden de ayarlayabilirsin. Dar dilimlerde görsel taşmaması için sınırlandırılır.</p>
+</div>
+<div class="section">
+<h3>Çark alanına arka plan</h3>
+<div class="file-pill">
+<img id="backgroundPreview" class="preview-swatch hidden" alt="Arka plan önizleme"><button id="backgroundBtn" class="btn">＋ Görsel seç</button><button id="clearBackgroundBtn" class="btn ghost hidden">Kaldır</button>
+</div>
+<div class="field" style="margin-top:14px">
+<label for="bgDimInput">Arka planı karart</label><input id="bgDimInput" type="range" min="0" max="80">
+</div>
+<label class="check-row"><input id="wheelBgInput" type="checkbox"> Görseli çarkın içinde de hafifçe göster</label>
+<p class="hint">JPG, PNG veya WebP kullanabilirsin. Görseller uygulamaya kaydedilir.</p>
+</div>
+<button id="saveWheelBtn" class="btn primary" style="width:100%">✓ Çarkı kaydet</button><p class="hint" style="text-align:center">Değişiklikler ayrıca otomatik kaydedilir.</p></section>
+<section class="pane" id="pane-game">
+<div class="section">
+<h3>Eleme modu</h3>
+<div class="field">
+<label for="eliminationSelect">Sonuçla ne yapılsın?</label><select id="eliminationSelect"><option value="manual">Bana sor — sil veya devam et</option>
+<option value="auto">Otomatik ele — son kişi kalana kadar</option></select>
+</div>
+<p class="hint">Otomatik elemede çıkan kişi hemen silinir; son kalan kazanır. Bitince <b>↺ Geri getir</b> ile listeyi baştan başlatabilirsin.</p>
+<div id="survivorNote" class="note hidden"></div>
+</div>
+<div class="section">
+<h3>Birbirine bağlı çarklar</h3>
+<p class="hint" style="margin:0 0 12px">Örneğin önce “Kim?”, sonra “Görev”, ardından “Ödül”. En fazla 10 çarkı sıraya koy; her sonuç kararından sonra sıradaki çark döner.</p>
+<div class="row">
+<select id="chainAddSelect" aria-label="Zincire eklenecek çark"></select><button id="chainAddBtn" class="btn">＋</button>
+</div>
+<div id="chainList" class="chain-list"></div>
+<button id="startChainBtn" class="btn primary" style="width:100%;margin-top:12px">▶ Çark zincirini başlat</button><button id="lastChainBtn" class="btn ghost" style="width:100%;margin-top:8px">Son zincirin özetini göster</button><p class="hint">Çarkların ağırlık, ses ve eleme ayarları ayrı ayrı uygulanır. Zinciri bir sonuç penceresinden bitirebilirsin.</p>
+</div>
+<div class="note">Fareyle çarkın kenarını tut, çevir ve bırak. Dokunmatik ekranda da aynı hareketi yapabilirsin.<br>Düğme, ortadaki göbek ve Boşluk tuşu da çarkı döndürür.</div>
+</section><section class="pane" id="pane-history"><div class="title-row">
+<h3>Sonuç geçmişi</h3>
+<small id="historyCount">0 sonuç</small>
+</div>
+<div class="field"><select id="historyFilter" aria-label="Sonuç filtresi"><option value="current">Bu çarkın sonuçları</option>
+<option value="all">Tüm çarkların sonuçları</option></select></div>
+<div class="history-toolbar">
+<button id="exportHistoryBtn" class="btn">↗ CSV olarak indir</button><button id="clearHistoryBtn" class="btn ghost danger">Geçmişi temizle</button>
+</div>
+<p class="hint">Son 200 sonuç, kapatıp açsan da saklanır.</p>
+<div id="historyList" class="history-list"></div></section></aside>
+</div>
+<dialog id="resultDialog" class="result-dialog"><div class="burst" aria-hidden="true"></div><div class="modal-label" id="resultLabel">ÇARKIN SEÇİMİ</div>
+<img id="winnerImage" class="winner-img hidden" alt="Kazanan seçeneğin görseli"><h2 id="winnerName" class="winner"></h2>
+<p id="resultMessage">Bu seçeneği çarktan silmek ister misin?<br>Devam etmek istersen seçenek çarkta kalır.</p>
+<div class="note hidden" id="resultSurvivor" style="margin-top:15px;text-align:center"></div>
+<div class="actions">
+<button class="btn danger" id="removeWinnerBtn">Çarktan sil</button><button class="btn primary" id="keepWinnerBtn">Kapat ve devam et</button><button class="btn ghost hidden" id="endChainBtn">Zinciri bitir</button>
+</div>
+<p class="tiny" id="resultFoot">Sonuç, Sonuçlar bölümüne kaydedildi.</p></dialog>
+<dialog id="imageDialog"><h2 class="confirm-title">Seçenek görseli</h2>
+<img id="editImagePreview" class="winner-img hidden" alt="Seçenek görseli"><div class="edit-fields">
+<div class="field">
+<label for="entryImageSizeInput">Görsel boyutu <span id="entryImageSizeLabel" class="accent"></span></label><input id="entryImageSizeInput" type="range" min="40" max="220" step="5">
+</div>
+<div class="field">
+<label for="entryImageShapeSelect">Görselin çerçevesi</label><select id="entryImageShapeSelect"><option value="circle">Daire</option>
+<option value="square">Kare</option>
+<option value="rounded">Yuvarlatılmış kare</option></select>
+</div>
+</div>
+<div class="actions">
+<button id="chooseEntryImageBtn" class="btn primary">Görsel seç / değiştir</button><button id="removeEntryImageBtn" class="btn danger">Görseli kaldır</button><button id="closeImageBtn" class="btn ghost">Kapat</button>
+</div>
+<p style="margin-top:18px">İsim ve görsel aynı dilimde birlikte görünür.</p></dialog>
+<dialog id="listDialog"><div class="modal-label" id="listDialogLabel">LİSTEYİ KAYDET</div>
+<h2 class="confirm-title" id="listDialogTitle" style="margin-top:12px">Listeye bir isim ver</h2>
+<div class="field" style="margin-top:14px"><input id="listNameInput" maxlength="60" placeholder="Örn. Sınıf listesi, Ceza çarkı…"></div>
+<p id="listDialogText"></p>
+<div class="actions">
+<button id="listCancel" class="btn ghost">Vazgeç</button><button id="listOverwrite" class="btn hidden">Üstüne yaz</button><button id="listOkay" class="btn primary">💾 Kaydet</button>
+</div></dialog>
+<dialog id="chainDialog"><div class="modal-label">BİRBİRİNE BAĞLI ÇARKLAR</div>
+<h2 id="chainSummaryTitle" class="confirm-title" style="margin-top:15px">Çark zincirinin sonucu</h2>
+<div id="chainSummaryList" class="chain-list"></div>
+<p id="chainSummaryText" style="margin-top:15px"></p>
+<div class="actions"><button id="closeChainSummaryBtn" class="btn primary">Kapat ve devam et</button></div></dialog><dialog id="confirmDialog"><h2 id="confirmTitle" class="confirm-title"></h2>
+<p id="confirmText"></p>
+<div class="actions">
+<button id="confirmCancel" class="btn ghost">Vazgeç</button><button id="confirmOkay" class="btn danger">Onayla</button>
+</div></dialog>
+<input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden><input id="backgroundFile" type="file" accept="image/png,image/jpeg,image/webp" hidden><input id="importFile" type="file" accept="application/json,.json" hidden><div id="toast" class="toast" role="status"></div>
+<div id="liveStatus" class="live-status" aria-live="polite"></div>
+<script src="src/wheel-core.js"></script>
+<script src="src/app.js"></script>
+<script>
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
