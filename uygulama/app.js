@@ -432,7 +432,7 @@ PAGES.lifepath=()=>{
   const m=Lf.method||'roll';
   const vals=m==='std'?STD.map(t=>({t})):Lf.st;
   const cells=Array.from({length:6},(_,i)=>{const x=vals[i];if(!x)return `<div class="st-cell"><b class="faint">—</b><span>${i+1}. zar</span></div>`;
-    return `<div class="st-cell"><b>${x.t}</b><span>${x.d?x.d.map((v,j)=>j===x.drop?`<s>${v}</s>`:v).join(' · '):'standart'}</span></div>`;}).join('');
+    return `<div class="st-cell"><b>${x.t}</b><span>${x.d?x.d.map((v,j)=>j===x.drop?`<s>${v}</s>`:v).join(' · '):'standart'}</span>${x.d?`<button type="button" class="btn sm arc" data-act="st-rr" data-i="${i}" ${rr>0?'':'disabled'} title="1 reroll harcar">Reroll</button>`:''}</div>`;}).join('');
   const opts=vals.map((x,i)=>[String(i),x.t+' ('+(i+1)+'.)']);
   const assign=STATS.map(([k,n])=>`<label class="fld"><span>${n}</span><select class="in" data-k="life.assign.${k}"><option value="">—</option>${opts.map(([v,l])=>`<option value="${v}" ${String(Lf.assign[k])===v?'selected':''}>${l}</option>`).join('')}</select></label>`).join('');
   return `
@@ -682,6 +682,7 @@ const ACT={
   'rec-add':()=>{C().recipes.unshift(TPL.recipes());save();render();const f=document.querySelector('#rec-list .item input.in');f&&f.focus();},
   'st-m':b=>{C().life.method=b.dataset.m;C().life.assign={};save();render();},
   'st-one':()=>{const L=C().life;if(L.st.length<6)L.st.push(r4d6());save();render();const x=L.st[L.st.length-1];toast('🎲 4d6: '+x.d.join(', ')+' → '+x.t);},
+  'st-rr':b=>{const c=C(),L=c.life,i=+b.dataset.i;if(c.char.rr<1||!L.st[i])return;const old=L.st[i].t;L.st[i]=r4d6();ZM.setRes(c.char.rr-1,c.char.tk);save();render();const x=L.st[i];toast('🎲 Reroll: '+old+' → '+x.t+' ('+x.d.join(', ')+')');},
   'st-all':()=>{const L=C().life;while(L.st.length<6)L.st.push(r4d6());save();render();},
   'st-clear':()=>{C().life.st=[];C().life.assign={};save();render();},
   'st-apply':()=>{const L=C().life,vals=L.method==='std'?STD.map(t=>({t})):L.st,used=new Set();

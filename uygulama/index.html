@@ -159,6 +159,10 @@ select.chip-btn{appearance:none;padding-right:30px;background-image:linear-gradi
 .roll:hover:not(:disabled){filter:brightness(1.05);box-shadow:0 10px 30px rgba(232,180,90,.4),0 1px 0 rgba(255,255,255,.5) inset}
 .roll:active:not(:disabled){transform:translateY(1px) scale(.99)}
 .roll svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round}
+.reroll-btn{white-space:nowrap;height:60px;padding:0 18px;border-radius:15px;border:1px solid var(--line2);background:rgba(255,255,255,.06);color:inherit;font-family:var(--display);font-size:15px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:transform .12s,background .2s}
+.reroll-btn:hover:not(:disabled){background:rgba(255,255,255,.12)}.reroll-btn:active:not(:disabled){transform:scale(.96)}
+.reroll-btn:disabled{opacity:.4;cursor:default}.reroll-btn small{font-size:11px;opacity:.75;font-family:inherit}
+@media(max-width:560px){.reroll-btn{height:54px;padding:0 12px;font-size:13px}.reroll-btn small{display:none}}
 .cheating .roll{background:linear-gradient(180deg,var(--arcane2),var(--arcane));color:var(--arcaneink);box-shadow:0 8px 28px rgba(169,130,255,.4),0 1px 0 rgba(255,255,255,.5) inset}
 .kbd{font-size:12px;color:var(--faint);margin-top:10px;text-align:center}
 kbd{font-family:var(--sans);font-size:11px;padding:1px 6px;border-radius:5px;border:1px solid var(--line2);background:var(--panel2);color:var(--muted)}
@@ -305,6 +309,7 @@ kbd{font-family:var(--sans);font-size:11px;padding:1px 6px;border-radius:5px;bor
         <div class="bar">
           <div class="sum-wrap"><span class="sum-label">Toplam</span><output class="sum" id="total">—</output><span class="formula" id="formula">Henüz atılmadı</span></div>
           <button class="roll" id="roll-all" type="button"><svg viewBox="0 0 24 24"><path d="M12 2.5 20.5 7.3v9.4L12 21.5 3.5 16.7V7.3Z"/><path d="M12 8.7l5 8H7Z"/></svg><span id="roll-label">Hepsini At</span></button>
+          <button class="reroll-btn" id="reroll" type="button" title="Son atışı yeniden atar, 1 reroll hakkı harcar">🎲 Reroll <small id="reroll-n"></small></button>
         </div>
         <p class="kbd"><kbd>Boşluk</kbd> hepsini at · <kbd>H</kbd> hileli mod</p>
       </div>
@@ -535,6 +540,7 @@ function renderRes(){
   pips($('rr'),rr,MAX_RR,false,v=>{rr=v;store.set('rr',rr);renderRes();});
   pips($('tk'),tk,MAX_TK,true,v=>{tk=v;store.set('tk',tk);renderRes();});
   $('rr-n').textContent=rr+'/'+MAX_RR;$('tk-n').textContent=tk+'/'+MAX_TK;
+  if($('reroll')){$('reroll').disabled=busy||rr<1||!(lastIds||[]).some(id=>dice.some(d=>d.id===id));$('reroll-n').textContent=rr+'/'+MAX_RR;}
   try{dispatchEvent(new CustomEvent('zm-res',{detail:{rr,tk}}));}catch{}
 }
 function setCheat(on){
@@ -550,6 +556,7 @@ function controls(){
   document.querySelectorAll('.preset').forEach(b=>b.disabled=busy||full);
   document.querySelector('#custom-form button').disabled=busy||full;
   $('clear').disabled=busy||!dice.length;$('roll-all').disabled=busy||!dice.length;
+  const lastOk=lastIds.some(id=>dice.some(d=>d.id===id));$('reroll').disabled=busy||!lastOk||rr<1;$('reroll-n').textContent=rr+'/'+MAX_RR;
   $('count').textContent=dice.length;
   document.querySelectorAll('#dice button,#dice input').forEach(c=>c.disabled=busy);
   $('roll-label').textContent=busy?'Atılıyor…':cheat?'✦ Hileli At':'Hepsini At';
@@ -579,9 +586,11 @@ function addDie(s){
   if(busy)return;if(dice.length>=MAX_DICE){feedback('Masada en fazla 10 zar olabilir.');return;}
   dice.push({id:nextId++,sides:s,value:null,alt:null,cheated:false,color:defaultColor(s)});feedback('');saveTable();render();
 }
-async function roll(ids){
+var lastIds=[];
+async function roll(ids,isReroll=false){
   if(busy||!dice.length)return;
   const sel=ids?dice.filter(d=>ids.includes(d.id)):dice.slice();if(!sel.length)return;
+  lastIds=sel.map(d=>d.id);
   busy=true;prepareAudio();controls();
   const usedCheat=cheat,m=mode;
   const res=sel.map(d=>{
@@ -594,7 +603,7 @@ async function roll(ids){
   }finally{busy=false;render();}
   sel.forEach(d=>{const c=document.querySelector('[data-id="'+d.id+'"]');c&&c.classList.add('hit');});
   // record
-  const entry={at:new Date().toISOString(),dice:sel.map(d=>({s:d.sides,v:d.value,a:d.alt,c:d.color})),mod,mode:m,cheat:usedCheat,total:sel.reduce((a,d)=>a+d.value,0)+mod};
+  const entry={at:new Date().toISOString(),dice:sel.map(d=>({s:d.sides,v:d.value,a:d.alt,c:d.color})),mod,mode:m,cheat:usedCheat,reroll:isReroll,total:sel.reduce((a,d)=>a+d.value,0)+mod};
   history.unshift(entry);history.length=Math.min(history.length,MAX_HISTORY);store.set('history',history);renderHistory();
   // feedback
   const d20=sel.filter(d=>d.sides===20);
@@ -615,7 +624,7 @@ function renderHistory(){
   if(!history.length){l.innerHTML='<li class="hempty">Henüz atış yok. Son 30 atışın burada görünecek.</li>';return;}
   history.forEach(e=>{
     const li=document.createElement('li');li.className='hitem';
-    const tags=[];if(e.cheat)tags.push('<span class="tag arc">✦ Hileli</span>');if(e.mode==='adv')tags.push('<span class="tag adv">Avantaj</span>');if(e.mode==='dis')tags.push('<span class="tag dis">Dezavantaj</span>');
+    const tags=[];if(e.reroll)tags.push('<span class="tag adv">🎲 Reroll</span>');if(e.cheat)tags.push('<span class="tag arc">✦ Hileli</span>');if(e.mode==='adv')tags.push('<span class="tag adv">Avantaj</span>');if(e.mode==='dis')tags.push('<span class="tag dis">Dezavantaj</span>');
     if(e.dice.some(d=>d.s===20&&d.v===20))tags.push('<span class="tag crit">Nat 20</span>');if(e.dice.some(d=>d.s===20&&d.v===1))tags.push('<span class="tag dis">Nat 1</span>');
     const time=new Date(e.at).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
     li.innerHTML='<div class="hmeta"><span>'+time+'</span>'+tags.join('')+(e.mod?'<span class="tag">Bonus '+(e.mod>0?'+':'')+e.mod+'</span>':'')+'</div><div class="htotal"><b>'+fmt(e.total)+'</b><span>toplam</span></div><div class="hdice">'+e.dice.map(d=>'<span class="hdie"><i style="--c:'+(validColor(d.c)?d.c:'#999')+'"></i>d'+d.s+' <b>'+fmt(d.v)+'</b>'+(d.a!=null?' <s style="opacity:.5">'+d.a+'</s>':'')+'</span>').join('')+'</div>';
@@ -633,6 +642,8 @@ $('dice').addEventListener('input',e=>{if(!e.target.matches('input[type=color]')
   d.color=e.target.value.toLowerCase();colorPrefs[d.sides]=d.color;store.set('colors',colorPrefs);const v=views.get(id);v.color=d.color;e.target.closest('.swatch').style.setProperty('--c',d.color);draw(v);});
 $('clear').onclick=()=>{if(busy)return;dice=[];saveTable();render();};
 $('roll-all').onclick=()=>roll();
+$('reroll').onclick=()=>{if(busy)return;const ids=lastIds.filter(id=>dice.some(d=>d.id===id));if(!ids.length){toast('Önce bir atış yap.');return;}
+  if(rr<1){toast('Reroll hakkın kalmadı.','fumble');return;}rr--;store.set('rr',rr);renderRes();toast('🎲 Reroll kullanıldı · '+rr+'/'+MAX_RR);roll(ids,true);};
 $('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.mode);});
 $('mod-minus').onclick=()=>setMod(mod-1);$('mod-plus').onclick=()=>setMod(mod+1);
 $('mod').addEventListener('change',e=>setMod(e.target.value));$('mod').addEventListener('focus',e=>e.target.select());
