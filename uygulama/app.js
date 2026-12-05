@@ -554,6 +554,7 @@ PAGES.tarifler=()=>{
   return `
   <div class="page-title"><h2>⚗️ Tarifler</h2><span class="sp"></span><input id="rec-q" class="in" style="max-width:200px;height:34px" placeholder="Ara…" aria-label="Tariflerde ara"><button type="button" class="btn sm gold" data-act="rec-add">＋ Tarif</button></div>
   <p class="lead">Simya, hap, zehir, demircilik… Öğrendiğin tarifler burada. Başarısız denemeler patlama ya da zehirlenme yaratabilir; onları da not et.</p>
+  <div class="btnrow" style="margin:0 0 12px"><button type="button" class="btn sm" data-act="rec-simya-in" title="Simya Bulmacası'nda kopyaladığın tarif kodunu ekler; mevcut tarifler silinmez">📥 Simya'dan al</button><button type="button" class="btn sm" data-act="rec-simya-out" title="Bu kampanyanın tariflerini Simya Bulmacası için kopyalar">⚗️ Simya'ya aktar</button><a class="btn sm ghosty" href="https://mehmetakira9.github.io/zar-masasi/simya/" target="_blank" rel="noopener">🧪 Simya Bulmacası'nı aç</a></div>
   <div class="list" id="rec-list">${list||'<div class="empty-note">Henüz tarif öğrenmedin. Kitaplardan, ustalardan ya da deneyerek öğrenebilirsin.</div>'}</div>`;
 };
 
@@ -682,6 +683,13 @@ const ACT={
   'pin-info':b=>{const p=C().map.places[+b.dataset.i];if(p)toast('📍 '+(p.ad||'İsimsiz')+(p.bolge?' · '+p.bolge:'')+' · '+p.durum);},
   /* tarifler */
   'rec-add':()=>{C().recipes.unshift(TPL.recipes());save();render();const f=document.querySelector('#rec-list .item input.in');f&&f.focus();},
+  'rec-simya-in':async()=>{let t='';try{t=await navigator.clipboard.readText();}catch{}
+    let o=null;try{o=parseLoose(t);}catch{}
+    if(o&&o.app==='zar-masasi'&&o.tur==='tarifler'){try{doRecipeImport(o);}catch(e){toast('Aktarılamadı: '+(e&&e.message||'hata'),'fumble');}return;}
+    if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');$('claude-in').focus();toast("Simya'dan kopyaladığın kodu kutuya yapıştır, sonra ✨ Kampanyaya aktar'a bas");},
+  'rec-simya-out':()=>{const R=C().recipes.filter(r=>String(r.ad||'').trim());if(!R.length){toast('Aktarılacak tarif yok');return;}
+    const x=JSON.parse(JSON.stringify(R));x.forEach(r=>delete r.id);
+    copy(JSON.stringify({app:'simya-bulmacasi',tur:'tarifler',v:1,kampanya:C().name,recipes:x}),'📋 '+R.length+' tarif kopyalandı. Simya → ⚙ Ayarlar → "Zar Masası\'ndan tarif al" kutusuna yapıştır');},
   'st-m':b=>{C().life.method=b.dataset.m;C().life.assign={};save();render();},
   'st-one':()=>{const L=C().life;if(L.st.length<6)L.st.push(r4d6());save();render();const x=L.st[L.st.length-1];toast('🎲 4d6: '+x.d.join(', ')+' → '+x.t);},
   'st-rr':b=>{const c=C(),L=c.life,i=+b.dataset.i;if(c.char.rr<1||!L.st[i])return;const old=L.st[i].t;L.st[i]=r4d6();ZM.setRes(c.char.rr-1,c.char.tk);save();render();const x=L.st[i];toast('🎲 Reroll: '+old+' → '+x.t+' ('+x.d.join(', ')+')');},
@@ -983,7 +991,7 @@ $('import-btn').onclick=()=>$('import-file').click();
 $('import-file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   let txt='';try{txt=await f.text();}catch{}
-  try{const o=parseLoose(txt);if(o&&o.tur==='kampanya'){doClaudeImport(o);return;}}catch{}
+  try{const o=parseLoose(txt);if(o&&o.tur==='kampanya'){doClaudeImport(o);return;}if(o&&o.app==='zar-masasi'&&o.tur==='tarifler'){doRecipeImport(o);return;}}catch{}
   try{const o=JSON.parse(txt);if(!o||o.app!=='zar-masasi'||!o.data)throw new Error('bad');
     const n=o.data[KEY]?Object.keys((JSON.parse(o.data[KEY])||{}).campaigns||{}).length:0;
     if(!confirm('Yedek ('+new Date(o.at).toLocaleString('tr-TR')+', '+n+' kampanya) içe aktarılsın mı? Bu cihazdaki mevcut verilerin yerine geçer.'))return;
@@ -1002,9 +1010,37 @@ function doClaudeImport(o){
 $('claude-import').onclick=()=>{
   const t=$('claude-in').value;if(!t.trim()){toast("Önce Claude'un verdiği kodu yapıştır");$('claude-in').focus();return;}
   let o;try{o=parseLoose(t);}catch{toast('Kod okunamadı. Claude\'un verdiği ```json bloğunun tamamını kopyaladığından emin ol','fumble');return;}
-  if(!o||o.app!=='zar-masasi'||o.tur!=='kampanya'){toast('Bu bir Zar Masası kampanya kodu değil','fumble');return;}
-  try{doClaudeImport(o);}catch(e){toast('Aktarılamadı: '+(e&&e.message||'hata'),'fumble');}
+  if(!o||o.app!=='zar-masasi'||(o.tur!=='kampanya'&&o.tur!=='tarifler')){toast('Bu bir Zar Masası kampanya ya da tarif kodu değil','fumble');return;}
+  try{if(o.tur==='tarifler')doRecipeImport(o);else doClaudeImport(o);}catch(e){toast('Aktarılamadı: '+(e&&e.message||'hata'),'fumble');}
 };
+/* Tarif ekleme kodu: {"app":"zar-masasi","tur":"tarifler","v":1,"kampanya":"<ad, isteğe bağlı>","recipes":[…]}
+   Mevcut tarifleri SİLMEZ: yeni tarifler eklenir, aynı adlı tarif güncellenir (durum düşürülmez, elle yazılmış not korunur). */
+const REC_DUR=['Denenmedi','Başarısız oldu','Öğrenildi','Ustalaşıldı'];
+function importRecipes(o){
+  const src=(Array.isArray(o.recipes)?o.recipes:[]).filter(r=>isObj(r)&&String(r.ad||'').trim());
+  if(!src.length)throw new Error('kodda tarif yok');
+  const want=String(o.kampanya||'').trim(),lc=s=>String(s||'').trim().toLocaleLowerCase('tr');
+  let t=want?Object.values(S.campaigns).find(c=>lc(c.name)===lc(want)):null,note='';
+  if(!t){t=C();if(want)note=' ("'+want+'" bulunamadı, açık kampanyaya eklendi)';}
+  const inc=arr(src.map(r=>{const x=Object.assign({},r);delete x.id;['ad','tur','mal','sonuc','zar','durum','kaynak','not'].forEach(k=>{if(Array.isArray(x[k]))x[k]=x[k].join(', ');else if(x[k]!=null)x[k]=String(x[k]);});x.ad=x.ad.trim();return x;}),'ad')
+    .map(r=>Object.assign({mal:'',sonuc:'',zar:'',kaynak:'',not:''},r,{tur:pick(r.tur,REC_TUR,'Diğer'),durum:pick(r.durum,REC_DUR,'Öğrenildi')}));
+  let add=0,upd=0;const news=[];
+  for(const r of inc){
+    const ex=t.recipes.find(x=>lc(x.ad)===lc(r.ad));
+    if(ex){const keepNot=ex.not&&!/^Zorluk:/.test(ex.not)&&ex.not!==r.not;
+      Object.assign(ex,{ad:r.ad,tur:r.tur,mal:r.mal||ex.mal,sonuc:r.sonuc||ex.sonuc,zar:r.zar||ex.zar,kaynak:ex.kaynak||r.kaynak,not:keepNot?ex.not:(r.not||ex.not),
+        durum:REC_DUR.indexOf(ex.durum)>REC_DUR.indexOf(r.durum)?ex.durum:r.durum});upd++;}
+    else{news.push(r);add++;}
+  }
+  t.recipes.unshift(...news);
+  flush();if(t.id!==S.active)switchCamp(t.id);
+  return{t,add,upd,note};
+}
+function doRecipeImport(o){
+  const {t,add,upd,note}=importRecipes(o);
+  toast('⚗️ '+t.name+': '+add+' tarif eklendi'+(upd?', '+upd+' güncellendi':'')+note,'crit');
+  if(dlg.open)dlg.close();$('claude-in').value='';show('tarifler');
+}
 $('claude-paste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t){$('claude-in').value=t;toast('📋 Yapıştırıldı');}}catch{toast('Panoya erişilemedi; kutuya basılı tutup Yapıştır de');$('claude-in').focus();}};
 
 /* ---------- Başlat ---------- */
