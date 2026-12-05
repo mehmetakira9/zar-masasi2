@@ -1,6 +1,6 @@
 // Zar Masası — çevrimdışı çalışma (service worker)
 // Uygulamayı güncellediğinde VERSION'ı artır ki telefonlar yeni dosyaları alsın.
-const VERSION = 'zm3-v5';
+const VERSION = 'zm3-v6';
 const FILES = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 

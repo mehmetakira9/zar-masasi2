@@ -34,7 +34,7 @@ function newCamp(name){return{id:uid(),name:name||'Yeni Kampanya',evren:'',ton:'
   life:{r:{},st:[],method:'roll',assign:{}},
   world:{gun:1,saat:8,dk:0,hava:'',mevsim:'',yer:'',olaylar:[],sureli:[]},
   map:{img:'',places:[]},
-  recipes:[],ach:[]};}
+  recipes:[],ach:[],buyuler:[]};}
 function fill(def,obj){ // eksik alanları varsayılanla tamamla (eski yedekler için)
   if(obj==null||typeof obj!=='object'||Array.isArray(def))return obj??def;
   for(const k of Object.keys(def)){if(!(k in obj))obj[k]=def[k];else if(def[k]&&typeof def[k]==='object'&&!Array.isArray(def[k]))fill(def[k],obj[k]);}
@@ -216,7 +216,7 @@ PAGES.karakter=()=>{
       <div class="frow">${fld('Eğilim: İyi ↔ Kötü','char.egIK',{type:'select',opts:['İyi','Nötr','Kötü']})}${fld('Düzenli ↔ Kaotik','char.egDK',{type:'select',opts:['Düzenli','Nötr','Kaotik']})}</div>
       ${fld('🎁 Yetenekler &amp; teknikler','char.yetenek',{type:'area',rows:3,ph:'Başlangıç yeteneği, teknikler, kaynak maliyetleri…'})}
       ${fld('🏅 Unvanlar','char.unvan',{type:'area',rows:2})}
-      <div class="btnrow" style="margin-top:10px"><button type="button" class="btn sm" data-act="go" data-page="basarim">🏆 Başarım vitrini (<span data-c="achn"></span>) →</button></div>`)}
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="btn sm arc" data-act="go" data-page="buyuler">📖 Büyü &amp; yetenek kitabı (${c.buyuler.length}) →</button><button type="button" class="btn sm" data-act="go" data-page="basarim">🏆 Başarım vitrini (<span data-c="achn"></span>) →</button></div>`)}
   </div></div>`;
 };
 
@@ -265,7 +265,8 @@ function cbTurn(d){
   if(d>0){const x=L[s];x.aks={};const arr=getP(C(),effPath(s))||[];const bit=[];
     arr.forEach(e=>{if(e.sure!==''&&e.sure!=null&&num(e.sure)>0){e.sure=num(e.sure)-1;if(e.sure===0)bit.push(e.ad||'etki');}});
     setP(C(),effPath(s),arr.filter(e=>!(e.sure===0)));
-    if(bit.length)toast('Biten etki: '+bit.join(', '));}
+    const rdy=x.link?bTickCd():[]; // sıra karakterine gelince büyü bekleme süreleri de azalır
+    if(bit.length||rdy.length)toast([bit.length&&'Biten etki: '+bit.join(', '),rdy.length&&'✨ Hazır: '+rdy.join(', ')].filter(Boolean).join(' · '));}
 }
 
 /* ---------- Ölüm & Kader ---------- */
@@ -398,6 +399,7 @@ function saveText(c){
     sv.length?`KURTARMA UZMANLIKLARI: ${sv.join(', ')}`:'',
     `UZMANLIKLAR: ${sk.join(', ')||'—'}`,
     ch.yetenek?`YETENEKLER: ${ch.yetenek.replace(/\n+/g,' / ')}`:'',
+    c.buyuler.length?`BÜYÜ & YETENEK KARTLARI: ${c.buyuler.filter(b=>b.ad).map(bLine).join(' | ')}`:'',
     `REROLL ${ch.rr}/4 | 🎲✨ HİLELİ ZAR ${ch.tk}/2 | KADER KARTI ${ch.kart}/2${ch.kartlar?' ('+ch.kartlar.replace(/\n+/g,'; ')+')':''} | Para ${num(c.inv.para)} ${c.inv.birim||''}`,
     `ENVANTER: ${c.inv.items.map(x=>x.nad==='bilinmez'?`??? (${x.gorunus||'bilinmeyen eşya'})`:`${RAR[x.nad]?RAR[x.nad][0]+' ':''}${x.ad||'?'}${num(x.adet)>1?' ×'+num(x.adet):''}${x.eq?' [kuşanılı]':''}${x.acik?' ('+x.acik.replace(/\n+/g,' ')+')':''}`).join(', ')||'—'}`,
     ch.etkiler.length?`DURUM ETKİLERİ: ${ch.etkiler.map(e=>e.ad+(e.sure!==''&&e.sure!=null?' ('+num(e.sure)+' tur)':'')).join(', ')}`:'',
@@ -695,6 +697,202 @@ function copy(t,msg){
   if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(ok,fallback);else fallback();
   function fallback(){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();try{document.execCommand('copy');ok();}catch{toast('Kopyalanamadı; metni elle seç');}ta.remove();}
 }
+/* ---------- 📖 Büyü & Yetenek Kitabı ----------
+   Kartlar kampanyada 'buyuler' listesinde. Maliyet karakterin kaynağından (char.en, adı char.enAd) ya da HP'den düşer.
+   bekleme = kullanınca kaç tur beklenir, kalan = şu anki bekleme. hak/hakK = dinlenmeye kadar kullanım hakkı ('' = sınırsız). */
+const B_TUR=[['buyu','✨','Büyü'],['yetenek','⚔️','Yetenek'],['pasif','🌀','Pasif'],['esya','💎','Eşya yeteneği']];
+const bTurOf=k=>B_TUR.find(t=>t[0]===k)||B_TUR[0];
+const newB=()=>({id:uid(),ad:'',tur:'buyu',sev:'',maliyet:0,mk:'en',bekleme:0,kalan:0,sure:'',kons:false,menzil:'',zar:'',kurt:'',hak:'',hakK:'',yen:'uzun',etiket:'',acik:'',hazir:true});
+TPL.buyuler=newB;
+const B_ALIAS={aciklama:'acik','açıklama':'acik',etiketler:'etiket',seviye:'sev',cember:'sev','çember':'sev',kurtarma:'kurt',isabet:'kurt',hasar:'zar',menzili:'menzil',sureli:'sure','süre':'sure',konsantrasyon:'kons','hazır':'hazir',kaynak:'mk',hakKalan:'hakK'};
+function bTurParse(v){const s=String(v||'').toLocaleLowerCase('tr').trim();if(B_TUR.some(t=>t[0]===s))return s;
+  if(/pas/.test(s))return'pasif';if(/e[şs]ya|item|silah|t[ıi]ls[ıi]m|zırh/.test(s))return'esya';if(/yetenek|teknik|skill|abil|beceri|hamle|güç/.test(s))return'yetenek';return'buyu';}
+function normB(x){
+  const y={};Object.keys(x||{}).forEach(k=>{y[B_ALIAS[k]||k]=x[k];});
+  const b=Object.assign(newB(),y);
+  b.ad=String(b.ad||'');b.tur=bTurParse(b.tur);b.sev=b.sev==null?'':String(b.sev);
+  ['maliyet','bekleme','kalan'].forEach(k=>b[k]=Math.max(0,n0(b[k])));
+  b.mk=/hp|can/i.test(String(b.mk))?'hp':'en';
+  b.hak=b.hak===''||b.hak==null?'':Math.max(0,n0(b.hak));
+  b.hakK=b.hak===''?'':(b.hakK===''||b.hakK==null?b.hak:Math.max(0,Math.min(b.hak,n0(b.hakK))));
+  b.yen=/k[ıi]sa/i.test(String(b.yen))?'kisa':'uzun';
+  ['sure','menzil','zar','kurt','acik'].forEach(k=>b[k]=b[k]==null||typeof b[k]==='boolean'?'':String(b[k]));
+  if(/konsantrasyon/i.test(b.sure))b.kons=true;
+  b.etiket=Array.isArray(b.etiket)?b.etiket.join(', '):String(b.etiket||'');
+  b.kons=!!b.kons;b.hazir=b.hazir!==false&&b.hazir!=='false';
+  return b;}
+const resName=b=>b.mk==='hp'?'HP':(C().char.enAd||'Enerji');
+const hakLeft=b=>b.hak===''?Infinity:(b.hakK===''||b.hakK==null?num(b.hak):num(b.hakK));
+function bStat(b){
+  const ch=C().char;
+  if(b.tur==='pasif')return{k:'pas',t:'🌀 Pasif · hep açık'};
+  if(!b.hazir)return{k:'no',t:'Hazırlanmadı'};
+  if(num(b.kalan)>0)return{k:'cd',t:'⏳ '+num(b.kalan)+' tur bekleme'};
+  if(hakLeft(b)<=0)return{k:'no',t:'Hak bitti · '+(b.yen==='kisa'?'kısa':'uzun')+' dinlenme'};
+  const cost=num(b.maliyet);
+  if(cost>0){const have=b.mk==='hp'?num(ch.hp):num(ch.en);if(cost>have)return{k:'no',t:'Yetersiz '+resName(b)+' ('+have+'/'+cost+')'};}
+  return{k:'ok',t:'✓ Kullanılabilir'};
+}
+/* "2d6+3", "1d8 + Zek", "3d4+1d6-1" → {list:[6,6],bon:3} (virgül / parantezden sonrası yok sayılır) */
+const STAT_TOK={'güç':'guc',guc:'guc','çev':'cev',cev:'cev',day:'day',zek:'zek',bil:'bil',kar:'kar'};
+function parseZar(s){
+  s=String(s||'').split(/[,;(]/)[0];const list=[];let bon=0,any=false;
+  const re=/([+-])?\s*(?:(\d*)\s*[dz]\s*(\d+)|(\d+)|(güç|guc|çev|cev|day|zek|bil|kar|yet)(?![a-zçğıöşü]))/gi;let m;
+  while((m=re.exec(s))){const sg=m[1]==='-'?-1:1;
+    if(m[3]){const n=Math.min(10,Math.max(1,m[2]?+m[2]:1)),sd=Math.min(1e6,Math.max(2,+m[3]));for(let k=0;k<n;k++)list.push(sd);any=true;}
+    else if(m[4]){bon+=sg*+m[4];any=true;}
+    else if(m[5]){const t=m[5].toLocaleLowerCase('tr');bon+=sg*(t==='yet'?prof():mod(C().char.stats[STAT_TOK[t]]));any=true;}}
+  return any?{list,bon}:null;}
+function atkBonus(s){s=String(s||'');if(/dc|zk|zorluk/i.test(s))return null;const m=s.match(/(?:^|\s|isabet:?\s*)([+-]\s*\d+)/i);return m?parseInt(m[1].replace(/\s/g,''),10):null;}
+function rollOnTable(list,bon,label,pre){
+  if(!list.length){toast((pre?pre+' · ':'')+label+': '+sgn(bon),'arc');render();return true;}
+  if(list.length>10)toast('Masaya en fazla 10 zar sığar; ilk 10 zar atılıyor');
+  if(ZM.load(list,bon)===false){toast('Zar masası şu an meşgul, birazdan tekrar dene');render();return false;}
+  show('zar');setTimeout(()=>{ZM.roll&&ZM.roll();},90);
+  toast((pre?pre+' · ':'')+'🎲 '+label,'arc');return true;}
+function rollZar(z,label,pre){const p=parseZar(z);if(!p){toast((pre?pre+' · ':'')+'Zar okunamadı: "'+z+'" (örn. 2d6+3)',pre?'arc':'fumble');render();return false;}
+  return rollOnTable(p.list,p.bon,label+' '+z,pre);}
+const effTurns=s=>{const m=String(s||'').trim().match(/^(\d+)\s*(tur)?$/i);return m?Math.max(1,+m[1]):'';};
+function useB(i){
+  const c=C(),ch=c.char,b=c.buyuler[i];if(!b)return;const st=bStat(b);
+  if(st.k!=='ok'&&!confirm('"'+(b.ad||'Kart')+'": '+st.t.replace(/^\S+\s/,'')+'.\nYine de kullanılsın mı? (DM izin verdiyse)'))return;
+  const cost=num(b.maliyet);let resTxt='';
+  if(cost){if(b.mk==='hp'){const before=num(ch.hp);ch.hp=Math.max(0,before-cost);resTxt=' · HP '+ch.hp+'/'+num(ch.hpMax);if(before>0&&ch.hp===0)resTxt+=' 💀 0 HP!';}
+    else{ch.en=Math.max(0,num(ch.en)-cost);resTxt=' · '+(ch.enAd||'Enerji')+' '+ch.en+(num(ch.enMax)?'/'+num(ch.enMax):'');}}
+  if(num(b.bekleme)>0)b.kalan=num(b.bekleme);
+  if(b.hak!=='')b.hakK=Math.max(0,hakLeft(b)-1);
+  const sure=String(b.sure||'').trim();let extra='';
+  if(b.kons||(sure&&!/^anl[ıi]k$/i.test(sure))){const t=effTurns(sure);
+    if(b.kons){const old=ch.etkiler.filter(e=>e.k);if(old.length)extra=' · konsantrasyon bozuldu: '+old.map(e=>e.ad).join(', ');ch.etkiler=ch.etkiler.filter(e=>!e.k);}
+    const e={ad:(b.ad||'Etki')+(t===''&&sure?' ('+sure+')':'')+(b.kons?' 🧘':''),sure:t};if(b.kons)e.k=1;ch.etkiler.push(e);}
+  save();
+  const msg='✨ '+(b.ad||'Kart')+resTxt+extra;
+  if(b.zar)rollZar(b.zar,b.ad||'Kart',msg);else{toast(msg,'arc');render();}
+}
+function bTickCd(){const r=[];C().buyuler.forEach(b=>{if(num(b.kalan)>0){b.kalan=num(b.kalan)-1;if(!b.kalan)r.push(b.ad||'kart');}});return r;}
+function effTick(){const ch=C().char,bit=[];ch.etkiler.forEach(e=>{if(e.sure!==''&&e.sure!=null&&num(e.sure)>0){e.sure=num(e.sure)-1;if(e.sure===0)bit.push(e.ad||'etki');}});
+  ch.etkiler=ch.etkiler.filter(e=>!(e.sure===0));return bit;}
+function bRest(uzun){
+  const c=C(),ch=c.char,max=num(ch.enMax);
+  if(max)ch.en=uzun?max:Math.min(max,num(ch.en)+Math.ceil(max/2));
+  let n=0;c.buyuler.forEach(b=>{if(b.hak!==''&&(uzun||b.yen==='kisa')&&hakLeft(b)<num(b.hak)){b.hakK=num(b.hak);n++;}b.kalan=0;});
+  save();render();
+  toast((uzun?'🛌 Uzun':'☕ Kısa')+' dinlenme'+(max?' · '+(ch.enAd||'Enerji')+' '+ch.en+'/'+max:'')+(n?' · '+n+' kartın hakkı yenilendi':'')+' · bekleme süreleri sıfırlandı','crit');
+}
+function bLine(b){const T=bTurOf(b.tur);
+  const parts=[num(b.maliyet)?num(b.maliyet)+' '+resName(b):'',num(b.bekleme)?num(b.bekleme)+' tur bekleme'+(num(b.kalan)?' (şu an '+num(b.kalan)+' kaldı)':''):'',
+    b.sure?'süre '+b.sure:'',b.kons?'konsantrasyon':'',b.menzil?'menzil '+b.menzil:'',b.zar,b.kurt,b.hak!==''?hakLeft(b)+'/'+num(b.hak)+' hak ('+(b.yen==='kisa'?'kısa':'uzun')+' dinlenme)':'',
+    b.tur!=='pasif'&&!b.hazir?'hazır değil':''].filter(Boolean);
+  return `${b.ad} [${T[2]}${b.sev?', '+b.sev:''}]${parts.length?' — '+parts.join(', '):''}${b.acik?' ('+b.acik.replace(/\n+/g,' ')+')':''}`;}
+
+let bF='hepsi';const bEdit=new Set();
+Object.assign(CALC,{
+  bst:(el,i)=>{const b=C().buyuler[+i];if(!b)return;const st=bStat(b);el.className='sp-st '+st.k;el.textContent=st.t;
+    const cd=el.closest('.spell');if(cd&&!cd.classList.contains('editing'))cd.classList.toggle('off',st.k==='no'||st.k==='cd');},
+  bsum:el=>{
+    const B=C().buyuler,all=B.map((b,i)=>({b,i,st:bStat(b)})),act=all.filter(x=>x.st.k!=='pas'),pas=all.filter(x=>x.st.k==='pas');
+    const ok=act.filter(x=>x.st.k==='ok'),no=act.filter(x=>x.st.k!=='ok').sort((a,b)=>(a.st.k==='cd'?num(a.b.kalan):99)-(b.st.k==='cd'?num(b.b.kalan):99));
+    const nm=x=>`${bTurOf(x.b.tur)[1]} ${esc(x.b.ad||'İsimsiz kart')}`;
+    if(!B.length){el.innerHTML='<div class="empty-note">Henüz kart yok. <b>＋ Kart</b> ile büyü ya da yetenek ekle; ya da aşağıdaki notlardan dönüştür.</div>';return;}
+    el.innerHTML=`<div class="sum-h ok">✅ Kullanabilirsin <b>${ok.length}</b></div>
+      <div class="sum-ok">${ok.map(x=>`<button type="button" class="sum-chip t-${x.b.tur}" data-act="b-use" data-i="${x.i}" title="Kullan"><span>${nm(x)}</span><small>${num(x.b.maliyet)?num(x.b.maliyet)+' '+esc(resName(x.b)):'bedava'}${x.b.zar?' · 🎲 '+esc(x.b.zar):''}${x.b.hak!==''?' · ♻️ '+hakLeft(x.b)+'/'+num(x.b.hak):''}</small></button>`).join('')||'<span class="faint small">Şu an kullanabileceğin bir kart yok.</span>'}</div>
+      ${no.length?`<div class="sum-h no">⛔ Şu an kullanamazsın <b>${no.length}</b></div><ul class="sum-no">${no.map(x=>`<li><span>${nm(x)}</span><em class="${x.st.k}">${esc(x.st.t)}</em></li>`).join('')}</ul>`:''}
+      ${pas.length?`<div class="sum-h pas">🌀 Pasifler <b>${pas.length}</b></div><div class="faint small">${pas.map(x=>esc(x.b.ad||'İsimsiz')).join(' · ')}</div>`:''}`;}
+});
+function bCardView(b,i){
+  const T=bTurOf(b.tur),st=bStat(b),chips=[];
+  if(num(b.maliyet))chips.push(['cost',(b.mk==='hp'?'❤️ ':'💧 ')+num(b.maliyet)+' '+esc(resName(b))]);
+  if(num(b.bekleme))chips.push(['cd','⏳ '+num(b.bekleme)+' tur bekleme']);
+  if(b.sure||b.kons)chips.push(['dur','⌛ '+esc(b.sure||'')+(b.kons?(b.sure?' · ':'')+'🧘 Konsantrasyon':'')]);
+  if(b.menzil)chips.push(['rng','🎯 '+esc(b.menzil)]);
+  if(b.zar)chips.push(['dice','🎲 '+esc(b.zar)]);
+  if(b.kurt)chips.push(['sv','🛡️ '+esc(b.kurt)]);
+  if(b.hak!=='')chips.push(['use','♻️ '+hakLeft(b)+'/'+num(b.hak)+' hak · '+(b.yen==='kisa'?'kısa':'uzun')+' dinl.']);
+  const tags=String(b.etiket||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const cdp=num(b.kalan)>0?Math.min(100,num(b.kalan)/Math.max(num(b.bekleme),num(b.kalan))*100):0;
+  const atk=atkBonus(b.kurt),off=st.k==='no'||st.k==='cd';
+  return `<article class="spell t-${b.tur}${off?' off':''}" data-search="${esc((b.ad+' '+b.etiket+' '+b.acik+' '+T[2]).toLocaleLowerCase('tr'))}">
+    ${cdp?`<div class="sp-cd" style="width:${cdp}%"></div>`:''}
+    <div class="sp-head"><span class="sp-ic">${T[1]}</span><div class="sp-tt"><b>${esc(b.ad||'İsimsiz kart')}</b><small>${T[2]}${b.sev?' · '+esc(b.sev):''}</small></div>
+      <span class="sp-st ${st.k}" data-c="bst:${i}"></span><button type="button" class="x" data-act="b-edit" data-i="${i}" title="Düzenle" aria-label="${esc(b.ad||'Kart')} düzenle">✏️</button></div>
+    ${chips.length?`<div class="sp-chips">${chips.map(([k,t])=>`<span class="spc ${k}">${t}</span>`).join('')}</div>`:''}
+    ${b.acik?`<p class="sp-desc">${esc(b.acik)}</p>`:''}
+    ${tags.length?`<div class="sp-tags">${tags.map(t=>`<span>#${esc(t)}</span>`).join('')}</div>`:''}
+    <div class="sp-foot">${b.tur!=='pasif'?`<label class="chk">${inp(`buyuler.${i}.hazir`,{type:'check',rr:1})} Hazırlandı</label>`:'<span class="faint small">Her zaman etkin</span>'}<span class="grow1"></span>
+      ${atk!=null?`<button type="button" class="btn sm" data-act="b-atk" data-i="${i}" title="İsabet zarı at">🎯 d20${sgn(atk)}</button>`:''}
+      ${b.zar?`<button type="button" class="btn sm" data-act="b-roll" data-i="${i}" title="Sadece zarı at (kaynak harcamaz)" aria-label="Sadece zarı at">🎲</button>`:''}
+      ${b.tur!=='pasif'?`<button type="button" class="btn sm ${st.k==='ok'?'gold':''}" data-act="b-use" data-i="${i}">✨ Kullan</button>`:''}</div>
+  </article>`;}
+function bCardEdit(b,i){
+  const ch=C().char,P=`buyuler.${i}.`;
+  return `<article class="spell t-${b.tur} editing" data-search="">
+    <div class="sp-head"><span class="sp-ic">${bTurOf(b.tur)[1]}</span>${inp(P+'ad',{ph:'Kart adı (örn. Ateş Topu)',attr:'aria-label="Kart adı" style="flex:1;min-width:0;font-weight:800"'})}<button type="button" class="x" data-act="del" data-p="buyuler" data-i="${i}" aria-label="Kartı sil">✕</button></div>
+    <div class="sp-form">
+      ${fld('Tür',P+'tur',{type:'select',rr:1,opts:B_TUR.map(([k,e,l])=>[k,e+' '+l])})}
+      ${fld('Seviye / çember',P+'sev',{ph:'Örn. 2. çember'})}
+      ${fld('Maliyet',P+'maliyet',{type:'n',attr:'min="0"'})}
+      ${fld('Neyden düşer',P+'mk',{type:'select',opts:[['en',ch.enAd||'Enerji'],['hp','HP (can)']]})}
+      ${fld('Bekleme (tur)',P+'bekleme',{type:'n',attr:'min="0"'})}
+      ${fld('Şu anki bekleme',P+'kalan',{type:'n',attr:'min="0"'})}
+      ${fld('Süre',P+'sure',{ph:'3 tur / 1 dk / Anlık'})}
+      <div class="fld"><span>Konsantrasyon</span><label class="chk" style="height:36px">${inp(P+'kons',{type:'check'})} Gerekir</label></div>
+      ${fld('Menzil',P+'menzil',{ph:'18 m / Dokunma'})}
+      ${fld('Hasar / etki zarı',P+'zar',{ph:'2d6+3 · 1d8+Zek'})}
+      ${fld('Kurtarma / isabet',P+'kurt',{ph:'Bil DC 13 · +5'})}
+      ${fld('Kullanım hakkı',P+'hak',{type:'n',ph:'sınırsız',attr:'min="0"'})}
+      ${fld('Kalan hak',P+'hakK',{type:'n',ph:'dolu',attr:'min="0"'})}
+      ${fld('Hak yenilenir',P+'yen',{type:'select',opts:[['kisa','Kısa dinlenmede'],['uzun','Uzun dinlenmede']]})}
+      ${fld('Etiketler',P+'etiket',{cls:'wide',ph:'ateş, alan, kontrol (virgülle)'})}
+      ${fld('Açıklama',P+'acik',{type:'area',cls:'wide',rows:3,ph:'Ne yapar? Koşullar, yükseltme, yan etki…'})}
+    </div>
+    <p class="hint" style="margin:0">Zar alanında Güç/Çev/Day/Zek/Bil/Kar ve Yet (yeterlilik) yazabilirsin: <b>1d8+Zek</b>. Süre "3" ya da "3 tur" ise kullanınca durum etkisi olarak sayılır.</p>
+    <div class="sp-foot">${b.tur!=='pasif'?`<label class="chk">${inp(P+'hazir',{type:'check'})} Hazırlandı</label>`:''}<span class="grow1"></span><button type="button" class="btn sm gold" data-act="b-done" data-i="${i}">✓ Bitti</button></div>
+  </article>`;}
+PAGES.buyuler=()=>{
+  const c=C(),ch=c.char,B=c.buyuler,R=ch.enAd||'Enerji';
+  const vis=b=>bF==='hepsi'||bF===b.tur||(bF==='hazir'&&bStat(b).k==='ok');
+  const cnt=k=>B.filter(b=>b.tur===k).length;
+  const cards=B.map((b,i)=>!vis(b)&&!bEdit.has(b.id)?'':(bEdit.has(b.id)?bCardEdit(b,i):bCardView(b,i))).join('');
+  const effs=ch.etkiler.map((e,j)=>`<span class="eff">${esc(e.ad||'?')}${e.sure!==''&&e.sure!=null?' · '+num(e.sure)+' tur':''}<button type="button" data-act="b-eff-del" data-j="${j}" aria-label="Etkiyi kaldır">✕</button></span>`).join('');
+  return `
+  <div class="page-title"><h2>📖 Büyü &amp; Yetenek Kitabı</h2><span class="sp"></span><button type="button" class="btn sm gold" data-act="b-add">＋ Kart</button></div>
+  <div class="cols bk-top">
+    ${card('Kaynak &amp; tur',`
+      <div class="hp"><div class="hp-top"><span class="lbl2">💧 ${esc(R)}</span><span class="hp-num"><button type="button" class="btn sm icon" data-act="b-en" data-d="-1" aria-label="${esc(R)} azalt">−</button>${inp('char.en',{type:'n',attr:'aria-label="Mevcut '+esc(R)+'"'})}<span class="faint">/</span>${inp('char.enMax',{type:'n',attr:'aria-label="En fazla '+esc(R)+'"'})}<button type="button" class="btn sm icon" data-act="b-en" data-d="1" aria-label="${esc(R)} artır">＋</button></span></div><div class="meter en" data-c="meter:en"><i></i></div></div>
+      <div class="btnrow bk-acts"><button type="button" class="btn gold" data-act="b-tur">⏭️ Tur bitti</button><button type="button" class="btn" data-act="b-rest" data-u="0">☕ Kısa dinlenme</button><button type="button" class="btn" data-act="b-rest" data-u="1">🛌 Uzun dinlenme</button></div>
+      <div class="muted small" style="font-weight:800;letter-spacing:.08em;margin:14px 0 6px">DURUM ETKİLERİ</div>
+      <div class="effs">${effs||'<span class="faint small">Aktif etki yok.</span>'}</div>
+      <p class="hint">Tur bitti: bekleme süreleri ve etkiler 1 tur azalır (Savaş sekmesinde sıra sana gelince de azalır). Kısa dinlenme: kaynağın (${esc(R)}) yarısı + "kısa" haklar; uzun dinlenme: hepsi dolar.</p>`)}
+    ${card('🎯 Bu tur ne kullanabilirim?','<div data-c="bsum"></div>')}
+  </div>
+  <div class="btnrow" style="margin:14px 0 12px;justify-content:space-between">
+    <div class="filters">${[['hepsi','Tümü ('+B.length+')'],['hazir','✅ Kullanılabilir'],...B_TUR.map(([k,e,l])=>[k,e+' '+l+' ('+cnt(k)+')'])].map(([k,l])=>`<button type="button" data-act="b-f" data-f="${k}" aria-pressed="${bF===k}">${l}</button>`).join('')}</div>
+    <input id="b-q" class="in" style="max-width:200px;height:34px" placeholder="Ara…" aria-label="Kartlarda ara"></div>
+  <div class="spells" id="b-list">${cards||`<div class="empty-note" style="grid-column:1/-1">${B.length?'Bu filtrede kart yok.':'Henüz kart yok. Büyülerini, tekniklerini ve eşya yeteneklerini kart olarak ekle; maliyeti ve bekleme süresini uygulama takip etsin.'}</div>`}</div>
+  <div style="margin-top:14px">${card('🗒️ Yetenek notları <span class="count">Karakter sekmesiyle ortak</span>',`${inp('char.yetenek',{type:'area',rows:3,ph:'Başlangıç yeteneği, teknikler… (her satır bir yetenek; "Ad: açıklama")'})}
+    <div class="btnrow" style="margin-top:10px"><button type="button" class="btn sm" data-act="b-from-notes">↧ Her satırı karta çevir</button><span class="faint small">Aynı adlı kart varsa atlanır; notlar silinmez.</span></div>`)}</div>`;
+};
+Object.assign(ACT,{
+  'b-add':()=>{const b=newB();C().buyuler.unshift(b);bEdit.add(b.id);bF='hepsi';save();render();const f=document.querySelector('#b-list .spell.editing input.in');f&&f.focus();},
+  'b-edit':b=>{const x=C().buyuler[+b.dataset.i];if(x){bEdit.add(x.id);render();}},
+  'b-done':b=>{const B=C().buyuler,i=+b.dataset.i;if(!B[i])return;B[i]=normB(B[i]);bEdit.delete(B[i].id);save();render();},
+  'b-use':b=>useB(+b.dataset.i),
+  'b-roll':b=>{const x=C().buyuler[+b.dataset.i];if(x&&x.zar)rollZar(x.zar,x.ad||'Kart');},
+  'b-atk':b=>{const x=C().buyuler[+b.dataset.i],a=x&&atkBonus(x.kurt);if(a==null)return;rollOnTable([20],a,(x.ad||'Kart')+' isabet d20'+sgn(a));},
+  'b-tur':()=>{const r=bTickCd(),e=effTick();save();render();
+    toast('⏭️ Tur bitti'+(r.length?' · ✨ Hazır: '+r.join(', '):'')+(e.length?' · Biten etki: '+e.join(', '):''));},
+  'b-rest':b=>bRest(b.dataset.u==='1'),
+  'b-en':b=>{const ch=C().char,max=num(ch.enMax);let v=Math.max(0,num(ch.en)+(+b.dataset.d));if(max)v=Math.min(max,v);ch.en=v;save();render();},
+  'b-eff-del':b=>{C().char.etkiler.splice(+b.dataset.j,1);save();render();},
+  'b-f':b=>{bF=b.dataset.f;render();},
+  'b-from-notes':()=>{const c=C(),have=new Set(c.buyuler.map(b=>b.ad.trim().toLocaleLowerCase('tr')));let n=0;
+    String(c.char.yetenek||'').split('\n').map(s=>s.replace(/^[\s•\-*·]+/,'').trim()).filter(Boolean).forEach(line=>{
+      const m=line.match(/^(.{1,60}?)\s*(?::|—|–| - )\s*(.+)$/),ad=(m?m[1]:line).trim(),acik=m?m[2].trim():'';
+      if(have.has(ad.toLocaleLowerCase('tr')))return;have.add(ad.toLocaleLowerCase('tr'));const b=newB();b.ad=ad;b.acik=acik;b.tur='yetenek';c.buyuler.push(b);n++;});
+    save();render();toast(n?'📖 '+n+' kart eklendi. ✏️ ile maliyet ve zarlarını gir':'Yeni kart çıkmadı (notlar boş ya da hepsi zaten kart)');}
+});
+pagesRoot.addEventListener('input',e=>{if(e.target.id!=='b-q')return;const q=e.target.value.trim().toLocaleLowerCase('tr');document.querySelectorAll('#b-list .spell').forEach(it=>it.hidden=!!q&&!!it.dataset.search&&!it.dataset.search.includes(q));});
+
 /* ---------- Claude ile kampanya aktarımı ----------
    Biçim: {"app":"zar-masasi","tur":"kampanya","v":1,"kampanya":{...}}
    Aynı adlı kampanya varsa birleştirilir (gelen alanlar üzerine yazılır, gelmeyenler kalır; listeler bütün olarak değişir). */
@@ -728,6 +926,7 @@ function normCamp(c){
   c.recipes=arr(c.recipes,'ad').map(r=>Object.assign({mal:'',sonuc:'',zar:'',kaynak:'',not:''},r,{tur:pick(r.tur,REC_TUR,'Diğer'),durum:pick(r.durum,['Öğrenildi','Denenmedi','Başarısız oldu','Ustalaşıldı'],'Öğrenildi')}));
   ['mal','sonuc'].forEach(k=>c.recipes.forEach(r=>{if(Array.isArray(r[k]))r[k]=r[k].join(', ');}));
   c.ach=arr(c.ach,'ad').map(a=>Object.assign(a,{ic:a.ic||'🏆'}));
+  c.buyuler=arr(c.buyuler,'ad').map(normB);
   c.yasam=Math.max(1,n0(c.yasam,1));
   return c;
 }
@@ -757,7 +956,8 @@ function exportCamp(c){
   ['id','created','combat','death','_achMig'].forEach(k=>delete x[k]);delete x.life.st;delete x.life.assign;delete x.life.method;delete x.char.basarim;
   if(x.map.img)x.map.img='(uygulamada bir harita resmi var; yeni harita çizersen map.svg olarak gönder)';else delete x.map.img;
   const strip=a=>Array.isArray(a)&&a.forEach(i=>isObj(i)&&delete i.id);
-  [x.char.yaralar,x.char.etkiler,x.char.custom,x.inv.items,x.notes.npc,x.notes.gorev,x.notes.itibar,x.notes.borc,x.world.olaylar,x.world.sureli,x.map.places,x.recipes,x.ach].forEach(strip);
+  [x.char.yaralar,x.char.etkiler,x.char.custom,x.inv.items,x.notes.npc,x.notes.gorev,x.notes.itibar,x.notes.borc,x.world.olaylar,x.world.sureli,x.map.places,x.recipes,x.ach,x.buyuler].forEach(strip);
+  x.buyuler.forEach(b=>{const noHak=b.hak==='';Object.keys(b).forEach(k=>{if(b[k]===''||(k==='kons'&&!b[k])||(k==='mk'&&b[k]==='en')||(k==='hazir'&&b[k])||(['kalan','maliyet','bekleme'].includes(k)&&!b[k])||(k==='yen'&&noHak))delete b[k];});});
   return{app:'zar-masasi',tur:'kampanya',v:1,kampanya:x};
 }
 
@@ -795,7 +995,7 @@ $('import-file').onchange=async e=>{
 };
 function doClaudeImport(o){
   const {t,upd}=importCampaign(o);
-  const parts=[t.char.ad&&'karakter',t.inv.items.length&&t.inv.items.length+' eşya',t.notes.npc.length&&t.notes.npc.length+' NPC',t.map.places.length&&t.map.places.length+' yer',t.map.img&&'harita'].filter(Boolean);
+  const parts=[t.char.ad&&'karakter',t.inv.items.length&&t.inv.items.length+' eşya',t.notes.npc.length&&t.notes.npc.length+' NPC',t.map.places.length&&t.map.places.length+' yer',t.buyuler.length&&t.buyuler.length+' büyü/yetenek',t.map.img&&'harita'].filter(Boolean);
   toast((upd?'🔄 Güncellendi: ':'✨ Eklendi: ')+t.name+(parts.length?' · '+parts.join(', '):''),'crit');
   if(dlg.open)dlg.close();$('claude-in').value='';
 }

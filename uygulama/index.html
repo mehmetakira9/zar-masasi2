@@ -238,6 +238,7 @@ kbd{font-family:var(--sans);font-size:11px;padding:1px 6px;border-radius:5px;bor
   <nav class="mainnav" id="mainnav" aria-label="Bölümler">
     <button type="button" data-page="zar" aria-current="page">🎲 <span>Zar</span></button>
     <button type="button" data-page="karakter">📋 <span>Karakter</span></button>
+    <button type="button" data-page="buyuler">📖 <span>Büyüler</span></button>
     <button type="button" data-page="savas">⚔️ <span>Savaş</span></button>
     <button type="button" data-page="olum">💀 <span>Ölüm &amp; Kader</span></button>
     <button type="button" data-page="envanter">🎒 <span>Envanter</span></button>
@@ -323,6 +324,7 @@ kbd{font-family:var(--sans);font-size:11px;padding:1px 6px;border-radius:5px;bor
   </div>
 
   <div class="page" id="page-karakter" hidden></div>
+  <div class="page" id="page-buyuler" hidden></div>
   <div class="page" id="page-savas" hidden></div>
   <div class="page" id="page-olum" hidden></div>
   <div class="page" id="page-envanter" hidden></div>
@@ -672,6 +674,7 @@ window.ZM={
     saveTable();setMode(m||'normal');setMod(bonus||0);render();view('table');return true;
   },
   redraw(){if(!busy)views.forEach(x=>draw(x));},
+  roll:()=>roll(), // masadaki bütün zarları at (Büyüler sekmesi kullanır)
   sound:k=>{prepareAudio();chime(k);}
 };
 soundBtn();setMode('normal');setMod(0);setCheat(false);renderRes();render();renderHistory();
