@@ -579,8 +579,7 @@ function show(p){
   document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!=='page-'+p);
   document.querySelectorAll('#mainnav button').forEach(b=>{if(b.dataset.page===p)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   const nav=$('mainnav'),nb=nav.querySelector('button[aria-current]');
-  if(nb){const l=nb.offsetLeft-nav.offsetLeft,r=l+nb.offsetWidth;if(l<nav.scrollLeft)nav.scrollLeft=l-8;else if(r>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=r-nav.clientWidth+8;}
-  if(p==='zar')ZM.redraw();else render();
+  if(nb){const l=nb.offsetLeft-nav.offsetLeft,r=l+nb.offsetWidth;if(l<nav.scrollLeft)nav.scrollLeft=l-8;else if(r>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=r-nav.clientWidth+8;}  if(p==='zar')ZM.redraw();else render();
 }
 function render(){if(page==='zar'||!PAGES[page])return;const el=$('page-'+page);el.innerHTML=PAGES[page]();refresh(el);if(page==='harita'&&drw)setupDraw();}
 let rzT;addEventListener('resize',()=>{if(page!=='harita'||!drw)return;clearTimeout(rzT);rzT=setTimeout(render,150);});
@@ -588,8 +587,7 @@ function campSel(){$('camp-sel').innerHTML=Object.values(S.campaigns).sort((a,b)
 function switchCamp(id){if(!S.campaigns[id])return;S.active=id;drw=null;pinFor=null;save();const ch=C().char;ZM.setRes(ch.rr,ch.tk);campSel();render();toast('📚 '+C().name);}
 function newCampaign(){const n=prompt('Yeni kampanyanın adı:','Yeni Kampanya');if(n===null)return false;const c=newCamp(n.trim()||'Yeni Kampanya');S.campaigns[c.id]=c;switchCamp(c.id);return true;}
 
-$('mainnav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)show(b.dataset.page);});
-$('camp-sel').addEventListener('change',e=>{const v=e.target.value;if(v==='__new'){if(!newCampaign())campSel();}else switchCamp(v);});
+$('mainnav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)show(b.dataset.page);});$('camp-sel').addEventListener('change',e=>{const v=e.target.value;if(v==='__new'){if(!newCampaign())campSel();}else switchCamp(v);});
 addEventListener('zm-res',e=>{const ch=C().char;ch.rr=e.detail.rr;ch.tk=e.detail.tk;save();if(page!=='zar'){if(page==='olum'||page==='lifepath')render();else refresh($('page-'+page));}});
 
 function readVal(el){if(el.type==='checkbox')return el.checked;if(el.dataset.t==='n')return el.value===''?'':Number(el.value);return el.value;}
